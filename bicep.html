@@ -1,0 +1,2070 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Fitness Pro</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.4.0/p5.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tensorflow/3.6.0/tf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.7.1/chart.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js"></script>
+    <style>
+        :root {
+            --primary-color: #00e5ff;
+            --primary-dark: #00b8d4;
+            --secondary-color: #651fff;
+            --accent-color: #ff5722;
+            --success-color: #64dd17;
+            --error-color: #ff1744;
+            --bg-dark: #121212;
+            --bg-darker: #0a0a0a;
+            --bg-light: #1e1e1e;
+            --text-light: #ffffff;
+            --text-muted: #b0bec5;
+            --text-dark: #000000;
+            --gradient-start: #00e5ff;
+            --gradient-end: #651fff;
+            --card-bg: rgba(30, 30, 30, 0.8);
+            --card-border: rgba(0, 229, 255, 0.3);
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-light);
+            line-height: 1.6;
+            
+        }
+        
+        header {
+            background: linear-gradient(90deg, var(--gradient-start), var(--gradient-end));
+            color: var(--text-light);
+            text-align: center;
+            padding: 1.5rem;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        header::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"><path d="M30,50 L70,50 M50,30 L50,70" stroke="rgba(255,255,255,0.1)" stroke-width="8"/></svg>');
+            background-size: 50px 50px;
+            opacity: 0.3;
+            z-index: 0;
+        }
+        
+        header h1, header p {
+            position: relative;
+            z-index: 1;
+        }
+        
+        h1 {
+            margin-bottom: 0.5rem;
+            font-weight: 700;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+        
+        .logo {
+            display: inline-block;
+            margin-right: 10px;
+            font-size: 1.5em;
+            vertical-align: middle;
+        }
+        
+        .container {
+            width: 100%;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            position: relative;
+            z-index: 1;
+        }
+        
+        .setup-section {
+            background-color: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 12px;
+            padding: 30px;
+            margin-bottom: 20px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            backdrop-filter: blur(8px);
+            transition: all 0.3s ease;
+        }
+        
+        .setup-section:hover {
+            box-shadow: 0 12px 48px rgba(0, 0, 0, 0.4);
+            transform: translateY(-5px);
+        }
+        
+        .section-title {
+            font-size: 1.8rem;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            color: var(--primary-color);
+        }
+        
+        .section-title::before {
+            content: "";
+            display: inline-block;
+            width: 4px;
+            height: 24px;
+            background: linear-gradient(to bottom, var(--gradient-start), var(--gradient-end));
+            margin-right: 12px;
+            border-radius: 2px;
+        }
+        
+        .tracker-section {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+        }
+        
+        .video-container {
+            flex: 1;
+            min-width: 350px;
+            position: relative;
+        }
+        
+        .stats-container {
+            flex: 1;
+            min-width: 350px;
+            background-color: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 12px;
+            padding: 25px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            backdrop-filter: blur(8px);
+        }
+        
+        .canvas-wrapper {
+            position: relative;
+            width: 100%;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 8px 32px rgba(0, 31, 63, 0.3);
+            border: 1px solid var(--card-border);
+            transition: all 0.3s ease;
+        }
+        
+        .canvas-wrapper:hover {
+            transform: scale(1.01);
+            box-shadow: 0 12px 48px rgba(0, 229, 255, 0.2);
+        }
+        
+        #output-canvas {
+            background-color: #000;
+            width: 100%;
+            display: block;
+        }
+        
+        .status-overlay {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background-color: rgb(52, 8, 73);
+            color: white;
+            padding: 10px 15px;
+            border-radius: 50px;
+            font-size: 14px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+            backdrop-filter: blur(4px);
+            border: 1px solid rgba(0, 229, 255, 0.3);
+        }
+        
+        .status-overlay::before {
+            content: "●";
+            color: var(--success-color);
+            margin-right: 8px;
+            animation: blink 1.5s infinite;
+        }
+        
+        @keyframes blink {
+            0% { opacity: 0.4; }
+            50% { opacity: 1; }
+            100% { opacity: 0.4; }
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+            position: relative;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+            color: var(--text-light);
+            font-size: 16px;
+        }
+        
+        input, select {
+            width: 100%;
+            padding: 12px 15px;
+            border: 1px solid var(--card-border);
+            border-radius: 8px;
+            font-size: 16px;
+            background-color: rgba(30, 30, 30, 0.7);
+            color: var(--text-light);
+            transition: all 0.3s ease;
+        }
+        
+        input:focus, select:focus {
+            outline: none;
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 2px rgba(0, 229, 255, 0.3);
+        }
+        
+        button {
+            background: linear-gradient(90deg, var(--gradient-start), var(--gradient-end));
+            color: white;
+            border: none;
+            padding: 14px 24px;
+            border-radius: 50px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 600;
+            margin-top: 15px;
+            transition: all 0.3s ease;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        #dna-background {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: -1;
+    opacity: 0.3;
+}
+        button:before {
+            content: "";
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            margin-right: 10px;
+            background-size: contain;
+            background-repeat: no-repeat;
+        }
+        
+        #start-button:before {
+            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="white"><path d="M8 5v14l11-7z"/></svg>');
+        }
+        
+        #reset-button:before {
+            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="white"><path d="M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>');
+        }
+        
+        #end-button:before {
+            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="white"><path d="M6 6h12v12H6z"/></svg>');
+        }
+        
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+        }
+        
+        button:active {
+            transform: translateY(1px);
+        }
+        
+        .button-group {
+            display: flex;
+            gap: 12px;
+            margin-top: 20px;
+        }
+        
+        .hidden {
+            display: none;
+        }
+        
+        .stat-card {
+            background-color: rgba(30, 30, 30, 0.7);
+            border-radius: 10px;
+            padding: 18px;
+            margin-bottom: 15px;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+            transition: all 0.3s ease;
+            border-left: 4px solid var(--primary-color);
+        }
+        
+        .stat-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
+        }
+        
+        .stat-card::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, var(--gradient-start), var(--gradient-end));
+        }
+        
+        .stat-label {
+            font-size: 14px;
+            color: var(--text-muted);
+            margin-bottom: 6px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-weight: 600;
+        }
+        
+        .stat-value {
+            font-size: 28px;
+            font-weight: bold;
+            color: var(--text-light);
+            transition: all 0.3s ease;
+        }
+        
+        .stat-card:hover .stat-value {
+            color: var(--primary-color);
+        }
+        
+        .sub-stat {
+            font-size: 14px;
+            color: var(--text-muted);
+            margin-top: 8px;
+        }
+        
+        .milestone-card {
+            background: linear-gradient(135deg, var(--accent-color), #ff9800);
+            color: var(--text-light);
+            padding: 20px;
+            border-radius: 10px;
+            margin-top: 20px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            box-shadow: 0 8px 16px rgba(255, 87, 34, 0.3);
+            transform: translateY(0);
+            transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .milestone-card::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"><path d="M30,50 L70,50 M50,30 L50,70" stroke="rgba(255,255,255,0.1)" stroke-width="8"/></svg>');
+            background-size: 50px 50px;
+            opacity: 0.3;
+        }
+        
+        .milestone-card.show {
+            transform: translateY(0);
+        }
+        
+        .milestone-icon {
+            font-size: 36px;
+            width: 60px;
+            height: 60px;
+            min-width: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: rgba(255, 255, 255, 0.2);
+            border-radius: 50%;
+            position: relative;
+            z-index: 1;
+        }
+        
+        .milestone-text {
+            flex: 1;
+            position: relative;
+            z-index: 1;
+        }
+        
+        .milestone-title {
+            font-weight: bold;
+            font-size: 18px;
+            margin-bottom: 5px;
+        }
+        
+        .history-card {
+            margin-top: 30px;
+            background-color: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 12px;
+            padding: 25px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+        
+        .chart-wrapper {
+            width: 100%;
+            height: 350px;
+            margin-top: 20px;
+            background-color: rgba(30, 30, 30, 0.7);
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.3);
+        }
+        
+        .form-check {
+            background-color: rgba(30, 30, 30, 0.7);
+            border-radius: 10px;
+            padding: 18px;
+            margin-bottom: 15px;
+            transition: all 0.3s ease;
+            border-left: 4px solid var(--secondary-color);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .form-check.good {
+            border-left: 4px solid var(--success-color);
+            box-shadow: 0 0 15px rgba(100, 221, 23, 0.2);
+        }
+        
+        .form-check.bad {
+            border-left: 4px solid var(--error-color);
+            box-shadow: 0 0 15px rgba(255, 23, 68, 0.2);
+        }
+        
+        .form-status {
+            display: flex;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+        
+        .form-status-icon {
+            margin-right: 10px;
+            font-size: 20px;
+        }
+        
+        .form-status-text {
+            font-weight: bold;
+            color: var(--text-light);
+            font-size: 16px;
+        }
+        
+        .form-feedback {
+            font-size: 14px;
+            color: var(--text-muted);
+            padding: 8px 0;
+        }
+        
+        .error-message {
+            color: var(--error-color);
+            font-weight: bold;
+        }
+        
+        .correct-message {
+            color: var(--success-color);
+            font-weight: bold;
+        }
+        
+        .exercise-selector {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 20px;
+        }
+        
+        .exercise-option {
+            flex: 1;
+            min-width: 120px;
+            background-color: rgba(30, 30, 30, 0.7);
+            border: 1px solid var(--card-border);
+            border-radius: 10px;
+            padding: 15px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .exercise-option:hover {
+            background-color: rgba(0, 229, 255, 0.1);
+            transform: translateY(-3px);
+        }
+        
+        .exercise-option.selected {
+            background-color: rgba(0, 229, 255, 0.2);
+            border-color: var(--primary-color);
+            box-shadow: 0 0 15px rgba(0, 229, 255, 0.3);
+        }
+        
+        .exercise-icon {
+            font-size: 24px;
+            margin-bottom: 8px;
+        }
+        
+        .exercise-name {
+            font-size: 14px;
+            font-weight: 600;
+        }
+        
+        .session-stats {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-top: 20px;
+        }
+        
+        .session-stat {
+            flex: 1;
+            min-width: 100px;
+            background-color: rgba(30, 30, 30, 0.7);
+            border-radius: 10px;
+            padding: 15px;
+            text-align: center;
+        }
+        
+        .session-stat-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: var(--primary-color);
+        }
+        
+        .session-stat-label {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-top: 5px;
+            text-transform: uppercase;
+        }
+        
+        .pulse-effect {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            border-radius: 10px;
+            animation: pulse 2s infinite;
+            pointer-events: none;
+        }
+        
+        @keyframes pulse {
+            0% {
+                box-shadow: 0 0 0 0 rgba(0, 229, 255, 0.4);
+            }
+            70% {
+                box-shadow: 0 0 0 10px rgba(0, 229, 255, 0);
+            }
+            100% {
+                box-shadow: 0 0 0 0 rgba(0, 229, 255, 0);
+            }
+        }
+        
+        .progress-ring {
+            width: 120px;
+            height: 120px;
+            margin: 0 auto 20px;
+            position: relative;
+        }
+        
+        .progress-ring svg {
+            transform: rotate(-90deg);
+        }
+        
+        .progress-ring circle {
+            fill: transparent;
+            stroke: var(--bg-light);
+            stroke-width: 8;
+        }
+        
+        .progress-ring .progress {
+            stroke: var(--primary-color);
+            stroke-dasharray: 283;
+            stroke-dashoffset: 283;
+            transition: stroke-dashoffset 0.5s ease;
+        }
+        
+        .progress-text {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 24px;
+            font-weight: bold;
+        }
+        
+        .insights-card {
+            background-color: rgba(30, 30, 30, 0.7);
+            border-radius: 10px;
+            padding: 18px;
+            margin-top: 20px;
+            position: relative;
+        }
+        
+        .insights-title {
+            font-size: 16px;
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: var(--primary-color);
+        }
+        
+        .insight-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 10px;
+            padding: 8px;
+            border-radius: 8px;
+            background-color: rgba(0, 0, 0, 0.2);
+        }
+        
+        .insight-icon {
+            margin-right: 10px;
+            font-size: 18px;
+            color: var(--accent-color);
+        }
+        
+        .insight-text {
+            font-size: 14px;
+            color: var(--text-muted);
+        }
+        
+        .session-selector {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            background-color: rgba(30, 30, 30, 0.5);
+            border-radius: 50px;
+            padding: 5px;
+        }
+        
+        .session-option {
+            flex: 1;
+            text-align: center;
+            padding: 12px;
+            cursor: pointer;
+            border-radius: 50px;
+            transition: all 0.3s ease;
+            font-weight: 600;
+            font-size: 14px;
+        }
+        
+        .session-option.active {
+            background-color: var(--primary-color);
+            color: var(--text-dark);
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+        }
+        
+        .form-tip {
+            margin-top: 10px;
+            padding: 12px;
+            background-color: rgba(0, 229, 255, 0.1);
+            border-left: 3px solid var(--primary-color);
+            border-radius: 5px;
+            font-size: 14px;
+            color: var(--text-muted);
+        }
+        
+        @media (max-width: 768px) {
+            .tracker-section {
+                flex-direction: column;
+            }
+            
+            .session-selector {
+                flex-wrap: wrap;
+                border-radius: 10px;
+            }
+            
+            .session-option {
+                min-width: 50%;
+                border-radius: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <canvas id="dna-background"></canvas>
+    <header>
+        <h1><span class="logo">💪</span>AI Fitness Pro</h1>
+        <p>Advanced Workout Analysis with AI Technology</p>
+    </header>
+    
+    <div class="container">
+        <!-- User Setup Section -->
+        <div id="setup-section" class="setup-section">
+            <h2 class="section-title">Personalize Your Workout</h2>
+            <div class="form-group">
+                <label for="name">Your Name</label>
+                <input type="text" id="name" placeholder="Enter your name">
+            </div>
+            <div class="form-group">
+                <label for="weight">Your Weight (kg)</label>
+                <input type="number" id="weight" min="30" max="200" step="0.1" placeholder="Enter your weight in kg">
+            </div>
+            <div class="form-group">
+                <label for="height">Your Height (cm)</label>
+                <input type="number" id="height" min="100" max="220" step="0.1" placeholder="Enter your height in cm">
+            </div>
+            <div class="form-group">
+                <label for="fitness-level">Fitness Level</label>
+                <select id="fitness-level">
+                    <option value="beginner">Beginner</option>
+                    <option value="intermediate">Intermediate</option>
+                    <option value="advanced">Advanced</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="training-goal">Training Goal</label>
+                <select id="training-goal">
+                    <option value="strength">Strength Building</option>
+                    <option value="endurance">Endurance</option>
+                    <option value="weight-loss">Weight Loss</option>
+                    <option value="tone">Muscle Toning</option>
+                </select>
+            </div>
+            <button id="start-button">Start Workout</button>
+        </div>
+        
+        <!-- Tracker Section (Hidden initially) -->
+        <div id="tracker-section" class="tracker-section hidden">
+            <div class="video-container">
+                <div class="canvas-wrapper">
+                    <canvas id="output-canvas"></canvas>
+                    <div class="status-overlay">AI Active</div>
+                </div>
+                
+                <div class="session-selector">
+                    <div class="session-option active" data-session="right">Right Arm</div>
+                    <div class="session-option" data-session="left">Left Arm</div>
+                    <div class="session-option" data-session="both">Both Arms</div>
+                    <div class="session-option" data-session="alternating">Alternating</div>
+                </div>
+                
+                <div class="session-stats">
+                    <div class="session-stat">
+                        <div class="session-stat-value" id="set-counter">0</div>
+                        <div class="session-stat-label">Sets</div>
+                    </div>
+                    <div class="session-stat">
+                        <div class="session-stat-value" id="total-reps">0</div>
+                        <div class="session-stat-label">Total Reps</div>
+                    </div>
+                    <div class="session-stat">
+                        <div class="session-stat-value" id="accuracy-rate">0%</div>
+                        <div class="session-stat-label">Form Accuracy</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="stats-container">
+                <h2 class="section-title">Workout Analytics</h2>
+                
+                <div class="progress-ring">
+                    <svg width="120" height="120" viewBox="0 0 100 100">
+                        <circle cx="50" cy="50" r="45" />
+                        <circle cx="50" cy="50" r="45" class="progress" id="progress-ring" />
+                    </svg>
+                    <div class="progress-text" id="progress-text">0%</div>
+                </div>
+                
+                <div class="stat-card">
+                    <div class="stat-label">Current Exercise</div>
+                    <div id="exercise-type" class="stat-value">Right Arm Curl</div>
+                    <div class="sub-stat" id="weight-suggestion"></div>
+                </div>
+                
+                <div class="stat-card">
+                    <div class="stat-label">Repetitions</div>
+                    <div id="rep-count" class="stat-value">0</div>
+                    <div class="sub-stat" id="target-reps">Target: 12 reps</div>
+                </div>
+                
+                <div class="stat-card">
+                    <div class="stat-label">Current Stage</div>
+                    <div id="stage-value" class="stat-value">Ready</div>
+                </div>
+                
+                <div class="stat-card">
+                    <div class="stat-label">Calories Burned</div>
+                    <div id="calories-value" class="stat-value">0.00</div>
+                </div>
+                
+                <div class="stat-card">
+                    <div class="stat-label">Workout Time</div>
+                    <div id="time-value" class="stat-value">00:00</div>
+                </div>
+                
+                <div class="form-check" id="form-check">
+                    <div class="form-status">
+                        <span class="form-status-icon">⚠️</span>
+                        <span class="form-status-text">Form Analysis</span>
+                    </div>
+                    <div class="form-feedback" id="form-feedback">Checking your form...</div>
+                </div>
+                
+                <div class="insights-card">
+                    <div class="insights-title">AI Insights</div>
+                    <div class="insight-item">
+                        <span class="insight-icon">💡</span>
+                        <span class="insight-text" id="insight-1">Complete your first set to receive tips</span>
+                    </div>
+                    <div class="insight-item">
+                        <span class="insight-icon">⚡</span>
+                        <span class="insight-text" id="insight-2">Keep good form for maximum effectiveness</span>
+                    </div>
+                </div>
+                
+                <div class="milestone-card hidden" id="milestone-card">
+                    <div class="milestone-icon">🏆</div>
+                    <div class="milestone-text">
+                        <div class="milestone-title">Achievement Unlocked!</div>
+                        <div id="milestone-description">Complete your first set</div>
+                    </div>
+                </div>
+                
+                <div class="button-group">
+                    <button id="reset-button">Reset</button>
+                    <button id="end-button">End Workout</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Results Section (Hidden initially) -->
+        <div id="results-section" class="setup-section hidden">
+            <h2 class="section-title">Workout Summary</h2>
+            
+            <div class="stat-card">
+                <div class="stat-label">Total Workout Time</div>
+                <div id="total-time" class="stat-value">00:00</div>
+            </div>
+            
+            <div class="stat-card">
+                <div class="stat-label">Total Reps Completed</div>
+                <div id="total-reps-final" class="stat-value">0</div>
+            </div>
+            
+            <div class="stat-card">
+                <div class="stat-label">Total Sets Completed</div>
+                <div id="total-sets" class="stat-value">0</div>
+            </div>
+            
+            <div class="stat-card">
+                <div class="stat-label">Average Form Accuracy</div>
+                <div id="avg-accuracy" class="stat-value">0%</div>
+            </div>
+            
+            <div class="stat-card">
+                <div class="stat-label">Total Calories Burned</div>
+                <div id="total-calories" class="stat-value">0</div>
+            </div>
+            
+            <div class="history-card">
+                <h3 class="section-title">Performance History</h3>
+                <div class="chart-wrapper">
+                    <canvas id="performance-chart"></canvas>
+                </div>
+            </div>
+            
+            <button id="new-workout-button">Start New Workout</button>
+        </div>
+    </div>
+    <script>
+        // DNA Particle Background Animation
+        (function() {
+            const canvas = document.getElementById('dna-background');
+            const ctx = canvas.getContext('2d');
+            
+            // Set canvas size to window size
+            function resizeCanvas() {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+            }
+            
+            window.addEventListener('resize', resizeCanvas);
+            resizeCanvas();
+            
+            // Particle class for DNA strands
+            class Particle {
+                constructor(x, y) {
+                    this.x = x;
+                    this.y = y;
+                    this.baseX = x;
+                    this.baseY = y;
+                    this.density = (Math.random() * 30) + 1;
+                    this.size = Math.random() * 3 + 1;
+                    this.distance = 100;
+                    this.color = Math.random() < 0.5 ? '#00e5ff' : '#651fff'; // Primary or secondary color
+                    this.connectionRadius = 150;
+                }
+                
+                draw() {
+                    ctx.fillStyle = this.color;
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+                
+                update() {
+                    // Wave motion for DNA helix effect
+                    this.x = this.baseX + Math.sin(this.baseY * 0.01 + (Date.now() * 0.0005)) * 50;
+                    
+                    // Slow upward movement
+                    this.baseY -= 0.2;
+                    
+                    // Reset if particles go off screen
+                    if (this.baseY < -100) {
+                        this.baseY = canvas.height + 100;
+                    }
+                }
+            }
+            
+            // Create particles
+            let particleArray = [];
+            function init() {
+                particleArray = [];
+                const numberOfParticles = Math.floor(canvas.width * canvas.height / 10000);
+                
+                for (let i = 0; i < numberOfParticles; i++) {
+                    const x = Math.random() * canvas.width;
+                    const y = Math.random() * canvas.height;
+                    particleArray.push(new Particle(x, y));
+                }
+            }
+            
+            // Connect particles with lines for DNA structure
+            function connect() {
+                for (let a = 0; a < particleArray.length; a++) {
+                    for (let b = a; b < particleArray.length; b++) {
+                        const dx = particleArray[a].x - particleArray[b].x;
+                        const dy = particleArray[a].y - particleArray[b].y;
+                        const distance = Math.sqrt(dx * dx + dy * dy);
+                        
+                        if (distance < particleArray[a].connectionRadius) {
+                            // Create DNA strand connections
+                            const opacity = 1 - (distance / particleArray[a].connectionRadius);
+                            
+                            // Alternate colors for DNA strand rungs
+                            if (Math.abs(particleArray[a].baseY - particleArray[b].baseY) < 20 && 
+                                Math.abs(particleArray[a].x - particleArray[b].x) > 40) {
+                                ctx.strokeStyle = `rgba(255, 255, 255, ${opacity * 0.2})`;
+                                ctx.lineWidth = 1;
+                                ctx.beginPath();
+                                ctx.moveTo(particleArray[a].x, particleArray[a].y);
+                                ctx.lineTo(particleArray[b].x, particleArray[b].y);
+                                ctx.stroke();
+                            }
+                        }
+                    }
+                }
+            }
+            
+            // Animation loop
+            function animate() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                
+                for (let i = 0; i < particleArray.length; i++) {
+                    particleArray[i].update();
+                    particleArray[i].draw();
+                }
+                
+                connect();
+                requestAnimationFrame(animate);
+            }
+            
+            // Initialize and start animation
+            init();
+            animate();
+            
+            // Reinitialize particles on window resize
+            window.addEventListener('resize', () => {
+                resizeCanvas();
+                init();
+            });
+        })();
+    </script>
+    <script>
+        // Global Variables
+   
+let userName = '';
+let userWeight = 0;
+let userHeight = 0;
+let fitnessLevel = '';
+let trainingGoal = '';
+let startTime = null;
+let elapsedTime = 0;
+let timerInterval = null;
+let currentExercise = 'right';
+let repCount = 0;
+let totalReps = 0;
+let setCount = 0;
+let caloriesBurned = 0;
+let formAccuracy = 0;
+let accuracyHistory = [];
+let isTracking = false;
+let currentStage = 'ready';
+let formFeedback = '';
+let videoWidth = 640;
+let videoHeight = 480;
+let repStartAngle = 0; // Track starting angle for better rep detection
+let repHistoryAngles = []; // Store recent angles for smoothing
+let prevAngle = 0; // Previous angle for detecting direction changes
+let repInProgress = false; // Flag to prevent double counting
+let minRepAngle = 50; // Minimum angle reached during curl
+let maxRepAngle = 160; // Maximum angle to consider a complete rep
+let angleSmoothing = 5; // Number of frames to smooth over
+
+// DOM Elements
+const setupSection = document.getElementById('setup-section');
+const trackerSection = document.getElementById('tracker-section');
+const resultsSection = document.getElementById('results-section');
+const startButton = document.getElementById('start-button');
+const resetButton = document.getElementById('reset-button');
+const endButton = document.getElementById('end-button');
+const newWorkoutButton = document.getElementById('new-workout-button');
+const outputCanvas = document.getElementById('output-canvas');
+const repCountElement = document.getElementById('rep-count');
+const stageValueElement = document.getElementById('stage-value');
+const timeValueElement = document.getElementById('time-value');
+const caloriesValueElement = document.getElementById('calories-value');
+const totalRepsElement = document.getElementById('total-reps');
+const setCounterElement = document.getElementById('set-counter');
+const accuracyRateElement = document.getElementById('accuracy-rate');
+const formFeedbackElement = document.getElementById('form-feedback');
+const exerciseTypeElement = document.getElementById('exercise-type');
+const weightSuggestionElement = document.getElementById('weight-suggestion');
+const progressRing = document.getElementById('progress-ring');
+const progressText = document.getElementById('progress-text');
+const targetRepsElement = document.getElementById('target-reps');
+const milestoneCard = document.getElementById('milestone-card');
+const milestoneDescription = document.getElementById('milestone-description');
+const formCheckElement = document.getElementById('form-check');
+const insight1Element = document.getElementById('insight-1');
+const insight2Element = document.getElementById('insight-2');
+const currentAngleDisplay = document.getElementById('current-angle') || document.createElement('div'); // For debugging
+
+// Performance Chart
+let performanceChart = null;
+
+// MediaPipe Pose Setup
+let pose, camera;
+const minPoseConfidence = 0.7; // Increased confidence threshold
+const minPartConfidence = 0.8; // Increased part confidence threshold
+
+// Exercise Thresholds - Refined for better accuracy
+const repCompletionThreshold = 130; // Angle threshold for completed curl (arm extended)
+const repStartThreshold = 80; // Angle threshold to start counting a curl
+const poorFormThreshold = 45; // Angle threshold for poor form detection
+let targetReps = 12;
+
+// UI Initialization
+outputCanvas.width = videoWidth;
+outputCanvas.height = videoHeight;
+const canvasCtx = outputCanvas.getContext('2d');
+
+// Event Listeners
+startButton.addEventListener('click', startWorkout);
+resetButton.addEventListener('click', resetWorkout);
+endButton.addEventListener('click', endWorkout);
+newWorkoutButton.addEventListener('click', setupNewWorkout);
+
+// Session Type Selectors
+document.querySelectorAll('.session-option').forEach(option => {
+    option.addEventListener('click', function() {
+        document.querySelectorAll('.session-option').forEach(op => op.classList.remove('active'));
+        this.classList.add('active');
+        currentExercise = this.dataset.session;
+        updateExerciseType();
+        resetWorkout();
+    });
+});
+
+// Start Workout Function
+function startWorkout() {
+    // Get user input
+    userName = document.getElementById('name').value || 'User';
+    userWeight = parseFloat(document.getElementById('weight').value) || 70;
+    userHeight = parseFloat(document.getElementById('height').value) || 175;
+    fitnessLevel = document.getElementById('fitness-level').value;
+    trainingGoal = document.getElementById('training-goal').value;
+    
+    // Validate inputs
+    if (!userName || !userWeight || !userHeight) {
+        alert('Please fill in all required fields');
+        return;
+    }
+    
+    // Hide setup section, show tracker section
+    setupSection.classList.add('hidden');
+    trackerSection.classList.remove('hidden');
+    
+    // Initialize pose detection
+    initializePoseDetection();
+    
+    // Set weight suggestion based on fitness level and training goal
+    setWeightSuggestion();
+    
+    // Start timer
+    startTime = new Date();
+    timerInterval = setInterval(updateTimer, 1000);
+    
+    // Initialize tracking
+    isTracking = true;
+    
+    // Initialize exercise type
+    updateExerciseType();
+}
+
+// Initialize MediaPipe Pose Detection
+function initializePoseDetection() {
+    pose = new Pose({
+        locateFile: (file) => {
+            return `https://cdn.jsdelivr.net/npm/@mediapipe/pose/${file}`;
+        }
+    });
+    
+    pose.setOptions({
+        modelComplexity: 2, // Increased model complexity for better accuracy
+        smoothLandmarks: true,
+        enableSegmentation: false,
+        smoothSegmentation: false,
+        minDetectionConfidence: 0.6, // Increased for more reliable detection
+        minTrackingConfidence: 0.6  // Increased for more reliable tracking
+    });
+    
+    pose.onResults(onPoseResults);
+    
+    // Initialize camera
+    camera = new Camera(document.createElement('video'), {
+        onFrame: async () => {
+            if (isTracking) {
+                await pose.send({image: camera.video});
+            }
+        },
+        width: videoWidth,
+        height: videoHeight
+    });
+    
+    camera.start();
+}
+
+// Process pose detection results
+function onPoseResults(results) {
+    // Draw pose landmarks on canvas
+    canvasCtx.save();
+    canvasCtx.clearRect(0, 0, outputCanvas.width, outputCanvas.height);
+    
+    // Draw the pose detection results
+    if (results.poseLandmarks) {
+        canvasCtx.drawImage(results.image, 0, 0, outputCanvas.width, outputCanvas.height);
+        
+        // Draw pose landmarks
+        drawConnectors(canvasCtx, results.poseLandmarks, POSE_CONNECTIONS,
+            {color: '#00e5ff', lineWidth: 4});
+            
+        // Highlight key joints for curl exercises
+        const keyJoints = [11, 12, 13, 14, 15, 16, 23, 24]; // Shoulders, elbows, wrists, hips
+        keyJoints.forEach(index => {
+            if (results.poseLandmarks[index].visibility > minPartConfidence) {
+                drawLandmarks(canvasCtx, [results.poseLandmarks[index]],
+                    {color: '#ff5722', lineWidth: 2, radius: 6});
+            }
+        });
+        
+        // Draw additional landmarks with standard styling
+        drawLandmarks(canvasCtx, results.poseLandmarks,
+            {color: '#ffffff', lineWidth: 1, radius: 3});
+        
+        // Track reps based on exercise type
+        if (isTracking) {
+            trackExercise(results.poseLandmarks);
+        }
+    }
+    
+    canvasCtx.restore();
+}
+
+// Track exercise performance based on pose landmarks
+function trackExercise(landmarks) {
+    if (!landmarks) return;
+    
+    // Check if key landmarks are visible
+    const keyJoints = currentExercise === 'right' ? [12, 14, 16] : 
+                      currentExercise === 'left' ? [11, 13, 15] : 
+                      [11, 12, 13, 14, 15, 16];
+                      
+    const allVisible = keyJoints.every(joint => landmarks[joint].visibility > minPartConfidence);
+    
+    if (!allVisible) {
+        updateFormFeedback("Please ensure your full arms are visible");
+        return;
+    }
+    
+    // Calculate arm angles with improved precision
+    const rightArmAngle = calculateArmAngleImproved(landmarks, 'right');
+    const leftArmAngle = calculateArmAngleImproved(landmarks, 'left');
+    
+    // Apply smoothing to angles
+    const rightSmoothedAngle = applyAngleSmoothing(rightArmAngle, 'right');
+    const leftSmoothedAngle = applyAngleSmoothing(leftArmAngle, 'left');
+    
+    // Track curl stage and reps
+    let currentAngle = 0;
+    let formQuality = 0;
+    
+    switch (currentExercise) {
+        case 'right':
+            currentAngle = rightSmoothedAngle;
+            formQuality = checkFormQuality(rightSmoothedAngle, landmarks, 'right');
+            break;
+            
+        case 'left':
+            currentAngle = leftSmoothedAngle;
+            formQuality = checkFormQuality(leftSmoothedAngle, landmarks, 'left');
+            break;
+            
+        case 'both':
+            // For both arms, we track the average angle but require both arms to be in proper position
+            currentAngle = (rightSmoothedAngle + leftSmoothedAngle) / 2;
+            
+            // Check if arms are synchronized (within 15 degrees of each other)
+            if (Math.abs(rightSmoothedAngle - leftSmoothedAngle) > 15) {
+                updateFormFeedback("Keep arms synchronized");
+                formQuality = 70; // Penalize for unsynchronized arms
+            } else {
+                formQuality = (checkFormQuality(rightSmoothedAngle, landmarks, 'right') + 
+                              checkFormQuality(leftSmoothedAngle, landmarks, 'left')) / 2;
+            }
+            break;
+            
+        case 'alternating':
+            // For alternating, track whichever arm is currently curling
+            if (rightSmoothedAngle < leftSmoothedAngle && rightSmoothedAngle < 90) {
+                currentAngle = rightSmoothedAngle;
+                formQuality = checkFormQuality(rightSmoothedAngle, landmarks, 'right');
+            } else if (leftSmoothedAngle < 90) {
+                currentAngle = leftSmoothedAngle;
+                formQuality = checkFormQuality(leftSmoothedAngle, landmarks, 'left');
+            } else {
+                currentAngle = Math.min(rightSmoothedAngle, leftSmoothedAngle);
+                formQuality = checkFormQuality(currentAngle, landmarks, 'both');
+            }
+            break;
+    }
+    
+    // Update display for debugging
+    if (currentAngleDisplay.parentElement) {
+        currentAngleDisplay.textContent = `Angle: ${Math.round(currentAngle)}°`;
+    }
+    
+    // Detect rep using improved state machine
+    const repCompleted = detectRepImproved(currentAngle);
+    
+    // Update exercise stage display
+    updateStageDetailed(currentAngle);
+    
+    // Count rep if detected
+    if (repCompleted) {
+        repCount++;
+        totalReps++;
+        
+        // Update UI
+        repCountElement.textContent = repCount;
+        totalRepsElement.textContent = totalReps;
+        
+        // Update form accuracy
+        accuracyHistory.push(formQuality);
+        formAccuracy = calculateAverageAccuracy();
+        accuracyRateElement.textContent = `${formAccuracy}%`;
+        
+        // Update progress
+        updateProgress();
+        
+        // Calculate calories burned
+        updateCaloriesBurned();
+        
+        // Provide specific feedback based on the quality of the rep
+        if (formQuality < 70) {
+            showMilestone("Form needs improvement", "Focus on keeping proper form for better results");
+        } else if (formQuality > 95) {
+            showMilestone("Perfect Form!", "Excellent work on maintaining proper form");
+        }
+        
+        // Check if set is completed
+        if (repCount >= targetReps) {
+            completeSet();
+        }
+    }
+}
+
+// Improved angle calculation with 3D vector math
+function calculateArmAngleImproved(landmarks, side) {
+    const shoulder = side === 'right' ? landmarks[12] : landmarks[11];
+    const elbow = side === 'right' ? landmarks[14] : landmarks[13];
+    const wrist = side === 'right' ? landmarks[16] : landmarks[15];
+    
+    // Skip calculation if any landmark has low visibility
+    if (shoulder.visibility < minPartConfidence || 
+        elbow.visibility < minPartConfidence || 
+        wrist.visibility < minPartConfidence) {
+        return prevAngle || 170; // Return previous angle or default straight arm
+    }
+    
+    // Create 3D vectors
+    const upperArm = {
+        x: elbow.x - shoulder.x,
+        y: elbow.y - shoulder.y,
+        z: elbow.z - shoulder.z
+    };
+    
+    const forearm = {
+        x: wrist.x - elbow.x,
+        y: wrist.y - elbow.y,
+        z: wrist.z - elbow.z
+    };
+    
+    // Calculate the magnitude of the vectors
+    const upperArmMagnitude = Math.sqrt(
+        upperArm.x * upperArm.x + 
+        upperArm.y * upperArm.y + 
+        upperArm.z * upperArm.z
+    );
+    
+    const forearmMagnitude = Math.sqrt(
+        forearm.x * forearm.x + 
+        forearm.y * forearm.y + 
+        forearm.z * forearm.z
+    );
+    
+    // Calculate the dot product
+    const dotProduct = 
+        upperArm.x * forearm.x + 
+        upperArm.y * forearm.y + 
+        upperArm.z * forearm.z;
+    
+    // Calculate the angle in radians
+    let angleRad = Math.acos(
+        dotProduct / (upperArmMagnitude * forearmMagnitude)
+    );
+    
+    // Convert to degrees
+    let angleDeg = angleRad * (180 / Math.PI);
+    
+    // Apply anatomical constraints and corrections
+    // Most people can't flex past 30 degrees or extend past 180
+    if (angleDeg < 30) angleDeg = 30;
+    if (angleDeg > 180) angleDeg = 180;
+    
+    // Save the previous angle
+    prevAngle = angleDeg;
+    
+    return angleDeg;
+}
+
+// Apply smoothing to angle values to reduce jitter
+function applyAngleSmoothing(newAngle, side) {
+    // Initialize history array if needed
+    if (!repHistoryAngles[side]) {
+        repHistoryAngles[side] = Array(angleSmoothing).fill(newAngle);
+    }
+    
+    // Add new angle to history
+    repHistoryAngles[side].push(newAngle);
+    
+    // Keep only the most recent values
+    if (repHistoryAngles[side].length > angleSmoothing) {
+        repHistoryAngles[side].shift();
+    }
+    
+    // Calculate smoothed angle (average of recent values)
+    const sum = repHistoryAngles[side].reduce((a, b) => a + b, 0);
+    return sum / repHistoryAngles[side].length;
+}
+
+// Improved rep detection using state machine
+function detectRepImproved(angle) {
+    // Update min/max angles during the current rep
+    if (repInProgress) {
+        minRepAngle = Math.min(minRepAngle, angle);
+    }
+    
+    // State machine for rep detection
+    if (!repInProgress && angle < repStartThreshold) {
+        // Start of a rep (arm bent)
+        repInProgress = true;
+        minRepAngle = angle; // Reset min angle
+        return false;
+    } else if (repInProgress && angle > repCompletionThreshold) {
+        // End of a rep (arm extended)
+        repInProgress = false;
+        
+        // Check if this was a full range of motion rep
+        const rangeOfMotion = angle - minRepAngle;
+        const isFullRep = rangeOfMotion > 60; // At least 60 degrees of movement
+        
+        if (isFullRep) {
+            return true; // Count the rep
+        } else {
+            updateFormFeedback("Incomplete range of motion");
+            return false; // Don't count partial reps
+        }
+    }
+    
+    return false;
+}
+
+// Check form quality with improved metrics (0-100%)
+function checkFormQuality(angle, landmarks, side) {
+    // Initialize quality score
+    let qualityScore = 100;
+    
+    // Extract key landmarks
+    const nose = landmarks[0];
+    const rightShoulder = landmarks[12];
+    const leftShoulder = landmarks[11];
+    const rightElbow = landmarks[14];
+    const leftElbow = landmarks[13];
+    const rightWrist = landmarks[16];
+    const leftWrist = landmarks[15];
+    const rightHip = landmarks[24];
+    const leftHip = landmarks[23];
+    
+    // 1. Check shoulder stability (shoulders should remain level)
+    const shoulderLevelness = Math.abs(rightShoulder.y - leftShoulder.y);
+    if (shoulderLevelness > 0.05) {
+        qualityScore -= Math.min(30, shoulderLevelness * 300);
+        updateFormFeedback("Keep shoulders level");
+    }
+    
+    // 2. Check torso rotation (shoulders should align with hips)
+    const shoulderAlignment = Math.abs(
+        (rightShoulder.x - leftShoulder.x) - (rightHip.x - leftHip.x)
+    );
+    if (shoulderAlignment > 0.05) {
+        qualityScore -= Math.min(20, shoulderAlignment * 200);
+        updateFormFeedback("Avoid rotating your torso");
+    }
+    
+    // 3. Check elbow drift (elbows should stay close to body)
+    if (side === 'right' || side === 'both') {
+        // For right arm: check if elbow is drifting forward or to the side
+        const rightElbowDrift = Math.abs(rightElbow.z - rightShoulder.z);
+        if (rightElbowDrift > 0.1) {
+            qualityScore -= Math.min(25, rightElbowDrift * 150);
+            updateFormFeedback("Keep right elbow close to body");
+        }
+    }
+    
+    if (side === 'left' || side === 'both') {
+        // For left arm: check if elbow is drifting forward or to the side
+        const leftElbowDrift = Math.abs(leftElbow.z - leftShoulder.z);
+        if (leftElbowDrift > 0.1) {
+            qualityScore -= Math.min(25, leftElbowDrift * 150);
+            updateFormFeedback("Keep left elbow close to body");
+        }
+    }
+    
+    // 4. Check wrist alignment (wrist should be straight)
+    if (side === 'right' || side === 'both') {
+        const rightWristAlignment = Math.abs(rightWrist.x - rightElbow.x);
+        if (rightWristAlignment > 0.08) {
+            qualityScore -= Math.min(15, rightWristAlignment * 100);
+            updateFormFeedback("Keep right wrist straight");
+        }
+    }
+    
+    if (side === 'left' || side === 'both') {
+        const leftWristAlignment = Math.abs(leftWrist.x - leftElbow.x);
+        if (leftWristAlignment > 0.08) {
+            qualityScore -= Math.min(15, leftWristAlignment * 100);
+            updateFormFeedback("Keep left wrist straight");
+        }
+    }
+    
+    // 5. Check for head position (head should be upright)
+    const headTilt = Math.abs(nose.y - ((leftShoulder.y + rightShoulder.y) / 2));
+    if (headTilt > 0.15) {
+        qualityScore -= Math.min(10, headTilt * 50);
+        updateFormFeedback("Keep head upright, looking forward");
+    }
+    
+    // 6. Check range of motion quality
+    if (angle > 140 && repInProgress) {
+        qualityScore -= 10; // Not going through full range of motion
+        updateFormFeedback("Bend your arm more for full range of motion");
+    }
+    
+    // Ensure quality score stays between 0-100
+    qualityScore = Math.max(0, Math.min(100, Math.round(qualityScore)));
+    
+    // Update form feedback class
+    if (qualityScore < 70) {
+        formCheckElement.className = 'form-check bad';
+    } else if (qualityScore < 85) {
+        formCheckElement.className = 'form-check average';
+    } else {
+        formCheckElement.className = 'form-check good';
+        updateFormFeedback("Good form!");
+    }
+    
+    return qualityScore;
+}
+
+// Provide more detailed stage information
+function updateStageDetailed(angle) {
+    if (angle > 150) {
+        stageValueElement.textContent = 'Ready';
+        currentStage = 'ready';
+    } else if (angle > 110) {
+        stageValueElement.textContent = 'Starting Curl';
+        currentStage = 'starting';
+    } else if (angle > 70) {
+        stageValueElement.textContent = 'Mid Curl';
+        currentStage = 'mid';
+    } else {
+        stageValueElement.textContent = 'Full Curl';
+        currentStage = 'down';
+    }
+}
+
+// Update progress ring and text
+function updateProgress() {
+    const progress = (repCount / targetReps) * 100;
+    const circumference = 2 * Math.PI * 45;
+    const offset = circumference - (progress / 100) * circumference;
+    progressRing.style.strokeDashoffset = offset;
+    progressText.textContent = `${Math.round(progress)}%`;
+}
+
+// Calculate average form accuracy
+function calculateAverageAccuracy() {
+    if (accuracyHistory.length === 0) return 0;
+    const sum = accuracyHistory.reduce((total, acc) => total + acc, 0);
+    return Math.round(sum / accuracyHistory.length);
+}
+
+// Update calories burned based on exercise and user data
+function updateCaloriesBurned() {
+    // Improved MET formula with form accuracy adjustment
+    // MET values: light effort = 3, moderate = 5, vigorous = 8
+    let metValue = 5; // Moderate effort by default
+    
+    // Adjust based on fitness level
+    if (fitnessLevel === 'beginner') metValue = 3;
+    else if (fitnessLevel === 'advanced') metValue = 6.5;
+    
+    // Adjust based on form accuracy (better form = more efficient workout)
+    const formFactor = formAccuracy / 100;
+    metValue *= (0.8 + (0.2 * formFactor));
+    
+    // Calculate energy expenditure in calories per minute
+    // Formula: MET × 3.5 × weight in kg / 200 = kcal/min
+    const caloriesPerMinute = (metValue * 3.5 * userWeight) / 200;
+    
+    // Calculate calories per rep (assuming adjusted number of reps per minute)
+    const repsPerMinute = fitnessLevel === 'beginner' ? 12 : 
+                          fitnessLevel === 'intermediate' ? 15 : 18;
+                          
+    const caloriesPerRep = caloriesPerMinute / repsPerMinute;
+    
+    // Update total calories
+    caloriesBurned += caloriesPerRep;
+    caloriesValueElement.textContent = caloriesBurned.toFixed(2);
+}
+
+// Complete a set
+function completeSet() {
+    setCount++;
+    setCounterElement.textContent = setCount;
+    
+    // Show milestone card
+    showMilestone(`Completed Set #${setCount}`, `Average Form Quality: ${formAccuracy}%`);
+    
+    // Update insights
+    updateInsights();
+    
+    // Reset rep count for next set
+    repCount = 0;
+    repCountElement.textContent = repCount;
+    
+    // Reset progress ring
+    progressRing.style.strokeDashoffset = 283; // Full circle
+    progressText.textContent = '0%';
+}
+
+// Update timer display
+function updateTimer() {
+    if (!startTime) return;
+    
+    const currentTime = new Date();
+    elapsedTime = Math.floor((currentTime - startTime) / 1000);
+    
+    const minutes = Math.floor(elapsedTime / 60).toString().padStart(2, '0');
+    const seconds = (elapsedTime % 60).toString().padStart(2, '0');
+    
+    timeValueElement.textContent = `${minutes}:${seconds}`;
+}
+
+// Update form feedback text
+function updateFormFeedback(feedback) {
+    formFeedbackElement.textContent = feedback;
+}
+
+// Show milestone notification
+function showMilestone(title, description = '') {
+    if (!milestoneCard || !milestoneDescription) return;
+    
+    // Update milestone content
+    milestoneCard.querySelector('h3').textContent = title;
+    milestoneDescription.textContent = description;
+    
+    // Show milestone
+    milestoneCard.classList.add('visible');
+    
+    // Hide after a delay
+    setTimeout(() => {
+        milestoneCard.classList.remove('visible');
+    }, 3000);
+}
+
+// Update insights based on performance
+function updateInsights() {
+    if (!insight1Element || !insight2Element) return;
+    
+    // Calculate average rep time
+    const avgTimePerRep = elapsedTime / totalReps;
+    
+    // Generate insights
+    if (formAccuracy < 75) {
+        insight1Element.textContent = "Try focusing more on form than speed";
+    } else if (avgTimePerRep < 2) {
+        insight1Element.textContent = "You're working fast! Consider slowing down for better form";
+    } else if (avgTimePerRep > 5) {
+        insight1Element.textContent = "Good control! Your slow tempo is excellent for muscle growth";
+    } else {
+        insight1Element.textContent = "Great balance of speed and form";
+    }
+    
+    // Second insight based on consistency
+    const lastSetAccuracy = accuracyHistory.slice(-targetReps).reduce((a, b) => a + b, 0) / targetReps;
+    const previousAccuracy = accuracyHistory.length > targetReps ? 
+                            accuracyHistory.slice(-targetReps*2, -targetReps).reduce((a, b) => a + b, 0) / targetReps : 
+                            lastSetAccuracy;
+    
+    if (lastSetAccuracy > previousAccuracy + 5) {
+        insight2Element.textContent = "Your form is improving! Keep it up";
+    } else if (lastSetAccuracy < previousAccuracy - 5) {
+        insight2Element.textContent = "Your form is declining. Consider reducing weight or taking a break";
+    } else {
+        insight2Element.textContent = "You're maintaining consistent form throughout sets";
+    }
+}
+
+// Set weight suggestion based on user data
+function setWeightSuggestion() {
+    let suggestedWeight = 0;
+    
+    // More personalized weight suggestion algorithm
+    // Base calculation uses height and weight for better body-proportionate suggestions
+    const bodyMassIndex = userWeight / ((userHeight / 100) ** 2);
+    
+    // Base weight as percentage of body weight
+    if (fitnessLevel === 'beginner') {
+        suggestedWeight = userWeight * 0.15; // 15% of body weight
+    } else if (fitnessLevel === 'intermediate') {
+        suggestedWeight = userWeight * 0.25; // 25% of body weight
+    } else {
+        suggestedWeight = userWeight * 0.35; // 35% of body weight
+    }
+    
+    // Adjust based on BMI
+    if (bodyMassIndex < 18.5) { // Underweight
+        suggestedWeight *= 0.9;
+    } else if (bodyMassIndex > 25) { // Overweight
+        suggestedWeight *= 0.85;
+    }
+    
+    // Adjust based on training goal
+    if (trainingGoal === 'endurance') {
+        suggestedWeight *= 0.8; // Lighter for endurance
+    } else if (trainingGoal === 'strength') {
+        suggestedWeight *= 1.2; // Heavier for strength
+    } else if (trainingGoal === 'power') {
+        suggestedWeight *= 1.1; // Medium-heavy for power
+    }
+    
+    // Round to nearest 1kg
+    suggestedWeight = Math.round(suggestedWeight);
+    
+    // Update UI
+    weightSuggestionElement.textContent = `Suggested weight: ${suggestedWeight}kg`;
+}
+
+// Update exercise type display
+function updateExerciseType() {
+    let exerciseText = '';
+    
+    switch (currentExercise) {
+        case 'right':
+            exerciseText = 'Right Arm Curl';
+            break;
+        case 'left':
+            exerciseText = 'Left Arm Curl';
+            break;
+        case 'both':
+            exerciseText = 'Dual Arm Curl';
+            break;
+        case 'alternating':
+            exerciseText = 'Alternating Curl';
+            break;
+    }
+    
+    exerciseTypeElement.textContent = exerciseText;
+    targetRepsElement.textContent = `Target: ${targetReps} reps`;
+}
+
+// Reset workout data
+function resetWorkout() {
+    repCount = 0;
+    repCountElement.textContent = repCount;
+    accuracyHistory = [];
+    formAccuracy = 0;
+    accuracyRateElement.textContent = '0%';
+    repInProgress = false;
+    minRepAngle = 50;
+    repHistoryAngles = {};
+    prevAngle = 0;
+    
+    // Reset progress
+    progressRing.style.strokeDashoffset = 283; // Full circle
+    progressText.textContent = '0%';
+}
+
+// End workout and show results
+function endWorkout() {
+    isTracking = false;
+    clearInterval(timerInterval);
+    
+    // Stop camera
+    if (camera) {
+        camera.stop();
+    }
+    
+    // Hide tracker section, show results section
+    trackerSection.classList.add('hidden');
+    resultsSection.classList.remove('hidden');
+    
+    // Display final results
+    document.getElementById('final-reps').textContent = totalReps;
+    document.getElementById('final-sets').textContent = setCount;
+    document.getElementById('final-time').textContent = timeValueElement.textContent;
+    document.getElementById('final-calories').textContent = caloriesBurned.toFixed(2);
+    document.getElementById('final-accuracy').textContent = `${formAccuracy}%`;
+    
+    // Generate and display performance chart
+    generatePerformanceChart();
+}
+
+// Setup a new workout
+function setupNewWorkout() {
+    // Reset all workout data
+    totalReps = 0;
+    setCount = 0;
+    caloriesBurned = 0;
+    accuracyHistory = [];
+    formAccuracy = 0;
+    elapsedTime = 0;
+    startTime = null;
+    
+    // Clear chart if it exists
+    if (performanceChart) {
+        performanceChart.destroy();
+        performanceChart = null;
+    }
+    
+    // Hide results section, show setup section
+    resultsSection.classList.add('hidden');
+    setupSection.classList.remove('hidden');
+}
+
+// Generate performance chart
+function generatePerformanceChart() {
+    const ctx = document.getElementById('performance-chart').getContext('2d');
+    
+    // Group accuracy values by sets
+    const setData = [];
+    for (let i = 0; i < accuracyHistory.length; i += targetReps) {
+        const setValues = accuracyHistory.slice(i, i + targetReps);
+        if (setValues.length > 0) {
+            const avgAccuracy = setValues.reduce((sum, val) => sum + val, 0) / setValues.length;
+            setData.push(avgAccuracy);
+        }
+    }
+    
+    // Create chart
+    performanceChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: Array.from({ length: setData.length }, (_, i) => `Set ${i + 1}`),
+            datasets: [{
+                label: 'Form Accuracy (%)',
+                data: setData,
+                backgroundColor: 'rgba(54, 162, 235, 0.2)',
+                borderColor: 'rgba(54, 162, 235, 1)',
+                borderWidth: 2,
+                tension: 0.3
+            }]
+        },
+        options: {
+            responsive: true,
+            scales: {
+                y: {
+                    beginAtZero: false,
+                    min: Math.max(0, Math.min(...setData) - 10),
+                    max: 100
+                }
+            },
+            plugins: {
+                title: {
+                    display: true,
+                    text: 'Form Accuracy Progression'
+                },
+                legend: {
+                    position: 'bottom'
+                }
+            }
+        }
+    });
+    
+    // Generate and display recommendations based on performance
+    generateRecommendations();
+}
+
+// Generate personalized recommendations based on workout data
+function generateRecommendations() {
+    const recommendationsElement = document.getElementById('recommendations');
+    if (!recommendationsElement) return;
+    
+    const recommendations = [];
+    
+    // Check form accuracy trend
+    const formTrend = accuracyHistory.length > 10 ? 
+                      (accuracyHistory.slice(-5).reduce((a, b) => a + b, 0) / 5) - 
+                      (accuracyHistory.slice(-10, -5).reduce((a, b) => a + b, 0) / 5) : 0;
+    
+    // Check average time per rep
+    const avgTimePerRep = elapsedTime / totalReps;
+    
+    // Generate recommendations
+    if (formAccuracy < 75) {
+        recommendations.push("Consider using lighter weights to improve form quality.");
+        recommendations.push("Focus on proper technique before increasing weight or reps.");
+    }
+    
+    if (formTrend < -5) {
+        recommendations.push("Your form declined during the workout. Consider shorter sets or longer rest periods.");
+    }
+    
+    if (avgTimePerRep < 2) {
+        recommendations.push("Slow down your reps for better muscle engagement. Aim for 2-3 seconds up and 2-3 seconds down.");
+    } else if (avgTimePerRep > 5) {
+        recommendations.push("Your tempo is good for muscle building. Continue with this controlled pace.");
+    }
+    
+    if (setCount < 3) {
+        recommendations.push("For optimal results, aim for at least 3-4 sets per exercise.");
+    }
+    
+    if (totalReps < 36) {
+        recommendations.push("Try to increase your total volume gradually. Aim for 36-50 reps per workout.");
+    }
+    
+    // Add personalized recommendation based on training goal
+    switch (trainingGoal) {
+        case 'strength':
+            recommendations.push("For strength goals, try decreasing reps to 6-8 and increasing weight by 10-15%.");
+            break;
+        case 'muscle':
+            recommendations.push("For muscle building, maintain 8-12 reps with moderate weight and focus on mind-muscle connection.");
+            break;
+        case 'endurance':
+            recommendations.push("For endurance, try increasing reps to 15-20 with lighter weights.");
+            break;
+        case 'power':
+            recommendations.push("For power development, try explosive concentric (lifting) phase with controlled eccentric (lowering).");
+            break;
+    }
+    
+    // Display recommendations
+    if (recommendations.length > 0) {
+        recommendationsElement.innerHTML = recommendations.map(rec => `<li>${rec}</li>`).join('');
+    } else {
+        recommendationsElement.innerHTML = '<li>Great workout! Keep up the good work.</li>';
+    }
+}
+
+// Initialize application on load
+document.addEventListener('DOMContentLoaded', function() {
+    // Set default values
+    document.getElementById('fitness-level').value = 'intermediate';
+    document.getElementById('training-goal').value = 'muscle';
+    
+    // Set initial exercise type
+    updateExerciseType();
+    
+    // Update progress circle
+    progressRing.style.strokeDasharray = `${2 * Math.PI * 45} ${2 * Math.PI * 45}`;
+    progressRing.style.strokeDashoffset = 2 * Math.PI * 45; // Full circle
+    
+    // Activate default exercise option
+    document.querySelector('.session-option[data-session="right"]').classList.add('active');
+});
+            // Create chart
+            if (performanceChart) {
+                performanceChart.destroy();
+            }
+            
+            performanceChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: setLabels,
+                    datasets: [
+                        {
+                            label: 'Repetitions',
+                            data: repData,
+                            backgroundColor: 'rgba(0, 229, 255, 0.7)',
+                            borderColor: 'rgba(0, 229, 255, 1)',
+                            borderWidth: 1,
+                            borderRadius: 5,
+                            yAxisID: 'y'
+                        },
+                        {
+                            label: 'Form Accuracy (%)',
+                            data: accuracyData,
+                            backgroundColor: 'rgba(101, 31, 255, 0.7)',
+                            borderColor: 'rgba(101, 31, 255, 1)',
+                            borderWidth: 1,
+                            borderRadius: 5,
+                            type: 'line',
+                            yAxisID: 'y1'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            labels: {
+                                color: '#b0bec5',
+                                font: {
+                                    size: 14
+                                }
+                            }
+                        },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false,
+                            backgroundColor: 'rgba(30, 30, 30, 0.8)',
+                            borderColor: 'rgba(0, 229, 255, 0.3)',
+                            borderWidth: 1,
+                            titleColor: '#ffffff',
+                            bodyColor: '#b0bec5',
+                            titleFont: {
+                                size: 16,
+                                weight: 'bold'
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            ticks: {
+                                color: '#b0bec5'
+                            },
+                            grid: {
+                                color: 'rgba(176, 190, 197, 0.1)'
+                            }
+                        },
+                        y: {
+                            type: 'linear',
+                            display: true,
+                            position: 'left',
+                            ticks: {
+                                color: '#00e5ff'
+                            },
+                            grid: {
+                                color: 'rgba(176, 190, 197, 0.1)'
+                            }
+                        },
+                        y1: {
+                            type: 'linear',
+                            display: true,
+                            position: 'right',
+                            min: 0,
+                            max: 100,
+                            ticks: {
+                                color: '#651fff'
+                            },
+                            grid: {
+                                drawOnChartArea: false
+                            }
+                        }
+                    }
+                }
+            });
+        
+        
+        // Start a new workout
+        function setupNewWorkout() {
+            // Reset all stats
+            repCount = 0;
+            totalReps = 0;
+            setCount = 0;
+            caloriesBurned = 0;
+            elapsedTime = 0;
+            formAccuracy = 0;
+            accuracyHistory = [];
+            
+            // Reset UI elements
+            repCountElement.textContent = repCount;
+            totalRepsElement.textContent = totalReps;
+            setCounterElement.textContent = setCount;
+            caloriesValueElement.textContent = '0.00';
+            timeValueElement.textContent = '00:00';
+            accuracyRateElement.textContent = '0%';
+            progressRing.style.strokeDashoffset = 283;
+            progressText.textContent = '0%';
+            
+            // Show setup section
+            resultsSection.classList.add('hidden');
+            setupSection.classList.remove('hidden');
+            
+            // Clear timer
+            clearInterval(timerInterval);
+            startTime = null;
+            
+            // Reset any active camera
+            if (camera) {
+                camera.stop();
+            }
+        }
+    </script>
+</body>
+</html>
